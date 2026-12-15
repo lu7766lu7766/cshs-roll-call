@@ -982,6 +982,13 @@ function getStatusNameFromCode(code) {
   return 'present';
 }
 
+// 依班級排序（班級一律由小到大），同班再依座號；seatDir 為 1 (遞增) 或 -1 (遞減)
+function compareByClassThenSeat(a, b, seatDir = 1) {
+  const classDiff = String(a.origClass).localeCompare(String(b.origClass), 'zh-Hant', { numeric: true });
+  if (classDiff !== 0) return classDiff;
+  return seatDir * (parseInt(a.seat, 10) - parseInt(b.seat, 10));
+}
+
 // 學生點名名冊渲染
 function renderStudentList() {
   const container = document.getElementById('studentListContainer');
@@ -999,11 +1006,11 @@ function renderStudentList() {
     );
   }
 
-  // 排序
+  // 排序：先依班級，再依座號（座號方向依切換按鈕）
   if (state.sortOrder === 'seat_asc') {
-    list.sort((a, b) => parseInt(a.seat, 10) - parseInt(b.seat, 10));
+    list.sort((a, b) => compareByClassThenSeat(a, b, 1));
   } else if (state.sortOrder === 'seat_desc') {
-    list.sort((a, b) => parseInt(b.seat, 10) - parseInt(a.seat, 10));
+    list.sort((a, b) => compareByClassThenSeat(a, b, -1));
   }
 
   container.innerHTML = '';
@@ -1155,6 +1162,7 @@ async function submitRollCallData() {
   // 取得缺席與遲到名單
   const abnormalStudents = state.students
     .filter(s => s.statusCode !== '2')
+    .sort((a, b) => compareByClassThenSeat(a, b))
     .map(s => ({
       seat: s.seat,
       origClass: s.origClass,
