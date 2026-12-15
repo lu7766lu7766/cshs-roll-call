@@ -899,6 +899,9 @@ function openRollCall(course) {
   state.availablePeriods = available;
   state.selectedPeriods = [...available];
 
+  // 今天已點過名：還原最近一次送出的出缺席狀態與節次，方便修改後二次送出
+  const restoredRecord = restoreTodaySubmission(course);
+
   // 介面切換
   document.getElementById('courseView').classList.add('hidden');
   document.getElementById('historyView').classList.add('hidden');
@@ -918,7 +921,34 @@ function openRollCall(course) {
   renderStudentList();
   updateSummaryCounters();
 
+  if (restoredRecord) {
+    showToast(`已載入今天 ${restoredRecord.timestamp || ''} 送出的點名狀態，可修改後再次送出`);
+  }
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 找出該課程今天最近一次送出的紀錄（history 新的在前），套用到目前名冊；沒有則回傳 null
+function restoreTodaySubmission(course) {
+  const todayStr = getTodayString();
+  const record = state.history.find(h => h.courseCode === course.code && h.date === todayStr);
+  if (!record) return null;
+
+  // 紀錄只存遲到/缺席名單，其餘學生即為出席；舊紀錄沒有 baseRaw，改用班級+座號+姓名比對
+  const abnormal = Array.isArray(record.abnormalList) ? record.abnormalList : [];
+  state.students.forEach(s => {
+    const match = abnormal.find(a => a.baseRaw
+      ? a.baseRaw === s.baseRaw
+      : a.origClass === s.origClass && a.seat === s.seat && a.name === s.name);
+    s.statusCode = match ? String(match.statusCode) : '2';
+    s.status = getStatusNameFromCode(s.statusCode);
+  });
+
+  if (Array.isArray(record.periods)) {
+    const periods = record.periods.map(Number).filter(p => state.availablePeriods.includes(p));
+    if (periods.length > 0) state.selectedPeriods = periods.sort((a, b) => a - b);
+  }
+  return record;
 }
 
 function closeRollCall() {
@@ -1164,6 +1194,7 @@ async function submitRollCallData() {
     .filter(s => s.statusCode !== '2')
     .sort((a, b) => compareByClassThenSeat(a, b))
     .map(s => ({
+      baseRaw: s.baseRaw,
       seat: s.seat,
       origClass: s.origClass,
       name: s.name,

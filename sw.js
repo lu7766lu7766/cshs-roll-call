@@ -1,9 +1,9 @@
-const CACHE_NAME = 'cshs-rollcall-v13';
+const CACHE_NAME = 'cshs-rollcall-v14';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './style.css?v=13',
-  './app.js?v=13',
+  './style.css?v=14',
+  './app.js?v=14',
   './manifest.webmanifest',
   './assets/icon-192.png',
   './assets/icon-512.png',
